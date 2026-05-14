@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Generic Handler Scaffold</title>
+    <link rel="stylesheet" href="/assets/app.css" />
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <p class="eyebrow">FastAPI layered scaffold</p>
+        <h1>Generic Handler Scaffold</h1>
+        <p class="subtitle">
+          A lightweight starter with config, lifespan, middleware, dependency injection, service / repository split,
+          static hosting, and a demo in-memory <code>items</code> resource you can inspect directly from this page.
+        </p>
+        <div class="hero-actions">
+          <a href="/docs" target="_blank" rel="noreferrer">Open API docs</a>
+          <a href="/health" target="_blank" rel="noreferrer">Health endpoint</a>
+        </div>
+      </section>
+
+      <section class="grid two-up">
+        <article class="panel">
+          <div class="panel-header">
+            <h2>Architecture snapshot</h2>
+          </div>
+          <ul class="bullets compact">
+            <li><strong>api/</strong> keeps HTTP handlers thin</li>
+            <li><strong>dependencies/</strong> wires request-time objects and lookups</li>
+            <li><strong>services/</strong> owns business workflows and timestamps</li>
+            <li><strong>repositories/</strong> isolates storage access behind <code>InMemoryItemRepository</code></li>
+            <li><strong>models/</strong> defines request / response / app state schemas</li>
+            <li><strong>core/</strong> hosts config, logger, middleware, lifespan, SPA mounting</li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <div class="panel-header">
+            <h2>Demo API surface</h2>
+          </div>
+          <div class="endpoint-list">
+            <code>GET /health</code>
+            <code>GET /api/v1/items</code>
+            <code>POST /api/v1/items</code>
+            <code>GET /api/v1/items/{item_id}</code>
+            <code>PATCH /api/v1/items/{item_id}</code>
+            <code>DELETE /api/v1/items/{item_id}</code>
+          </div>
+        </article>
+      </section>
+
+      <section class="grid workspace">
+        <article class="panel span-4">
+          <div class="panel-header">
+            <h2>Create item</h2>
+            <button id="create-button" type="button">Create</button>
+          </div>
+
+          <form id="create-form" class="form-grid">
+            <label>
+              <span>Name</span>
+              <input name="name" maxlength="100" placeholder="Demo item" required />
+            </label>
+
+            <label>
+              <span>Category</span>
+              <input name="category" maxlength="50" placeholder="general" />
+            </label>
+
+            <label class="full-width">
+              <span>Description</span>
+              <textarea name="description" maxlength="500" rows="4" placeholder="Optional description"></textarea>
+            </label>
+
+            <label class="checkbox-row full-width">
+              <input name="is_active" type="checkbox" checked />
+              <span>Active</span>
+            </label>
+          </form>
+        </article>
+
+        <article class="panel span-8">
+          <div class="panel-header">
+            <h2>Items</h2>
+            <div class="toolbar">
+              <button id="refresh-button" type="button">Refresh</button>
+              <span id="item-count" class="muted">0 items</span>
+            </div>
+          </div>
+          <div id="item-list" class="item-list">Loading items…</div>
+        </article>
+      </section>
+
+      <section class="grid workspace">
+        <article class="panel span-6">
+          <div class="panel-header">
+            <h2>Selected item</h2>
+            <span id="selected-item-hint" class="muted">Choose an item from the list</span>
+          </div>
+
+          <form id="edit-form" class="form-grid">
+            <label>
+              <span>Item ID</span>
+              <input id="edit-item-id" name="item_id" disabled />
+            </label>
+
+            <label>
+              <span>Name</span>
+              <input name="name" maxlength="100" placeholder="Select an item first" />
+            </label>
+
+            <label>
+              <span>Category</span>
+              <input name="category" maxlength="50" />
+            </label>
+
+            <label class="full-width">
+              <span>Description</span>
+              <textarea name="description" maxlength="500" rows="4"></textarea>
+            </label>
+
+            <label class="checkbox-row full-width">
+              <input name="is_active" type="checkbox" />
+              <span>Active</span>
+            </label>
+
+            <div class="actions full-width">
+              <button id="update-button" type="button">Update</button>
+              <button id="delete-button" type="button" class="danger">Delete</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="panel span-6">
+          <div class="panel-header">
+            <h2>Request / response log</h2>
+            <button id="clear-log-button" type="button" class="secondary">Clear</button>
+          </div>
+          <pre id="api-log" class="log-output">Ready.</pre>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>How to use this scaffold</h2>
+        </div>
+        <ol class="bullets ordered">
+          <li>Use the create form to seed demo data into <code>AppState.items</code>.</li>
+          <li>Select an item card to inspect and patch it in place.</li>
+          <li>Watch the request / response log to understand each API contract.</li>
+          <li>Replace <code>InMemoryItemRepository</code> with a real DB-backed repository when you evolve the scaffold.</li>
+        </ol>
+      </section>
+    </main>
+
+    <script>
+      const listNode = document.getElementById('item-list');
+      const refreshButton = document.getElementById('refresh-button');
+      const createButton = document.getElementById('create-button');
+      const updateButton = document.getElementById('update-button');
+      const deleteButton = document.getElementById('delete-button');
+      const clearLogButton = document.getElementById('clear-log-button');
+      const createForm = document.getElementById('create-form');
+      const editForm = document.getElementById('edit-form');
+      const itemCount = document.getElementById('item-count');
+      const selectedItemHint = document.getElementById('selected-item-hint');
+      const apiLog = document.getElementById('api-log');
+
+      const state = {
+        items: [],
+        selectedItemId: null,
+      };
+
+      function logApi(message, payload) {
+        const timestamp = new Date().toLocaleTimeString();
+        const body = payload === undefined ? '' : `\n${JSON.stringify(payload, null, 2)}`;
+        apiLog.textContent = `[${timestamp}] ${message}${body}\n\n${apiLog.textContent}`.trim();
+      }
+
+      async function requestJson(url, options = {}) {
+        const response = await fetch(url, {
+          headers: {
+            'Content-Type': 'application/json',
+            ...(options.headers || {}),
+          },
+          ...options,
+        });
+
+        const isJson = response.headers.get('content-type')?.includes('application/json');
+        const payload = isJson ? await response.json() : await response.text();
+
+        logApi(`${options.method || 'GET'} ${url} -> ${response.status}`, payload || null);
+
+        if (!response.ok) {
+          throw new Error(typeof payload === 'string' ? payload : JSON.stringify(payload));
+        }
+
+        return payload;
+      }
+
+      function getSelectedItem() {
+        return state.items.find((item) => item.item_id === state.selectedItemId) || null;
+      }
+
+      function syncEditForm(item) {
+        const fields = editForm.elements;
+        fields.item_id.value = item?.item_id || '';
+        fields.name.value = item?.name || '';
+        fields.category.value = item?.category || '';
+        fields.description.value = item?.description || '';
+        fields.is_active.checked = item?.is_active ?? false;
+        const disabled = !item;
+        fields.name.disabled = disabled;
+        fields.category.disabled = disabled;
+        fields.description.disabled = disabled;
+        fields.is_active.disabled = disabled;
+        updateButton.disabled = disabled;
+        deleteButton.disabled = disabled;
+        selectedItemHint.textContent = item ? `Editing ${item.item_id}` : 'Choose an item from the list';
+      }
+
+      function renderItems() {
+        itemCount.textContent = `${state.items.length} item${state.items.length === 1 ? '' : 's'}`;
+
+        if (!state.items.length) {
+          listNode.innerHTML = '<p class="empty-state">No items yet. Create one from the form on the left.</p>';
+          syncEditForm(null);
+          return;
+        }
+
+        listNode.innerHTML = '';
+        for (const item of state.items) {
+          const card = document.createElement('article');
+          card.className = `item-card ${item.item_id === state.selectedItemId ? 'selected' : ''}`;
+          card.innerHTML = `
+            <header>
+              <div>
+                <h3>${item.name}</h3>
+                <p class="muted">${item.category || 'uncategorized'}</p>
+              </div>
+              <span class="badge ${item.is_active ? 'active' : 'inactive'}">${item.is_active ? 'active' : 'inactive'}</span>
+            </header>
+            <p>${item.description || 'No description provided.'}</p>
+            <footer>
+              <code>${item.item_id}</code>
+              <span class="muted">updated ${new Date(item.updated_at).toLocaleString()}</span>
+            </footer>
+          `;
+          card.addEventListener('click', () => {
+            state.selectedItemId = item.item_id;
+            renderItems();
+            syncEditForm(item);
+          });
+          listNode.appendChild(card);
+        }
+
+        syncEditForm(getSelectedItem());
+      }
+
+      async function loadItems() {
+        listNode.textContent = 'Loading items…';
+        try {
+          state.items = await requestJson('/api/v1/items');
+          if (state.selectedItemId && !getSelectedItem()) {
+            state.selectedItemId = null;
+          }
+          renderItems();
+        } catch (error) {
+          listNode.innerHTML = `<p class="empty-state error">Failed to load items: ${error.message}</p>`;
+        }
+      }
+
+      function readCreatePayload() {
+        const formData = new FormData(createForm);
+        return {
+          name: formData.get('name')?.toString().trim(),
+          category: formData.get('category')?.toString().trim() || null,
+          description: formData.get('description')?.toString().trim() || null,
+          is_active: createForm.elements.is_active.checked,
+        };
+      }
+
+      function readUpdatePayload() {
+        return {
+          name: editForm.elements.name.value.trim() || null,
+          category: editForm.elements.category.value.trim() || null,
+          description: editForm.elements.description.value.trim() || null,
+          is_active: editForm.elements.is_active.checked,
+        };
+      }
+
+      refreshButton.addEventListener('click', () => {
+        void loadItems();
+      });
+
+      createButton.addEventListener('click', async () => {
+        const payload = readCreatePayload();
+        if (!payload.name) {
+          logApi('Create item validation failed', { detail: 'name is required' });
+          return;
+        }
+
+        try {
+          const created = await requestJson('/api/v1/items', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          createForm.reset();
+          createForm.elements.is_active.checked = true;
+          state.selectedItemId = created.item_id;
+          await loadItems();
+        } catch (error) {
+          logApi('Create item failed', { error: error.message });
+        }
+      });
+
+      updateButton.addEventListener('click', async () => {
+        const selected = getSelectedItem();
+        if (!selected) {
+          return;
+        }
+
+        const payload = readUpdatePayload();
+        if (!payload.name) {
+          logApi('Update item validation failed', { detail: 'name is required' });
+          return;
+        }
+
+        try {
+          await requestJson(`/api/v1/items/${selected.item_id}`, {
+            method: 'PATCH',
+            body: JSON.stringify(payload),
+          });
+          await loadItems();
+        } catch (error) {
+          logApi('Update item failed', { error: error.message });
+        }
+      });
+
+      deleteButton.addEventListener('click', async () => {
+        const selected = getSelectedItem();
+        if (!selected) {
+          return;
+        }
+
+        try {
+          await requestJson(`/api/v1/items/${selected.item_id}`, { method: 'DELETE' });
+          state.selectedItemId = null;
+          await loadItems();
+        } catch (error) {
+          logApi('Delete item failed', { error: error.message });
+        }
+      });
+
+      clearLogButton.addEventListener('click', () => {
+        apiLog.textContent = 'Ready.';
+      });
+
+      syncEditForm(null);
+      void loadItems();
+    </script>
+  </body>
+</html>
+
+

@@ -1,0 +1,33 @@
+[project]
+name = "generic-handler-scaffold"
+description = "Reusable FastAPI scaffold abstracted from a layered production project"
+version = "0.0.0" # Won't be used, will be controlled by ENV when image built
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "cachetools",
+    "fastapi[standard]",
+    "anyio",
+    "pydantic",
+    "pydantic-settings",
+    "starlette",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit",
+    "pytest",
+]
+
+[tool.pytest]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "ASYNC", "UP"]
+fixable = ["ALL"]
+
